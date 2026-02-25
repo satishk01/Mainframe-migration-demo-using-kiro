@@ -1,0 +1,270 @@
+// Prisma schema for CardDemo application
+// Mapped from Aurora PostgreSQL DDL (V1__initial_schema.sql)
+// @cobolSource VSAM files: USRSEC, CUSTDAT, ACCTDAT, CARDDAT, CCXREF, TRANSACT, TCATBAL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Users table
+// @cobolSource USRSEC VSAM file, CSUSR01Y copybook
+model User {
+  id                    Int       @id @default(autoincrement())
+  userId                String    @unique @map("user_id") @db.VarChar(8)
+  firstName             String    @map("first_name") @db.VarChar(25)
+  lastName              String    @map("last_name") @db.VarChar(25)
+  passwordHash          String    @map("password_hash") @db.VarChar(256)
+  userType              String    @map("user_type") @db.VarChar(10)
+  isActive              Boolean   @default(true) @map("is_active")
+  lastLoginAt           DateTime? @map("last_login_at") @db.Timestamptz(6)
+  failedLoginAttempts   Int       @default(0) @map("failed_login_attempts")
+  lockedUntil           DateTime? @map("locked_until") @db.Timestamptz(6)
+  passwordChangedAt     DateTime? @map("password_changed_at") @db.Date
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy             String?   @map("created_by") @db.VarChar(8)
+
+  @@map("users")
+}
+
+// Customers table
+// @cobolSource CUSTDAT VSAM file, CVCUS01Y copybook
+model Customer {
+  customerId            Int       @id @map("customer_id")
+  firstName             String    @map("first_name") @db.VarChar(25)
+  middleName            String?   @map("middle_name") @db.VarChar(25)
+  lastName              String    @map("last_name") @db.VarChar(25)
+  addressLine1          String    @map("address_line_1") @db.VarChar(50)
+  addressLine2          String?   @map("address_line_2") @db.VarChar(50)
+  addressLine3          String?   @map("address_line_3") @db.VarChar(50)
+  city                  String    @db.VarChar(50)
+  stateCode             String    @map("state_code") @db.Char(2)
+  countryCode           String    @map("country_code") @db.Char(3)
+  zipCode               String    @map("zip_code") @db.VarChar(10)
+  phoneNumber1          String    @map("phone_number_1") @db.VarChar(15)
+  phoneNumber2          String?   @map("phone_number_2") @db.VarChar(15)
+  ssn                   String    @unique @db.VarChar(9)
+  govtIssuedId          String?   @map("govt_issued_id") @db.VarChar(20)
+  dateOfBirth           DateTime  @map("date_of_birth") @db.Date
+  eftAccountId          String?   @map("eft_account_id") @db.VarChar(10)
+  primaryCardholderInd  String    @map("primary_cardholder_ind") @db.Char(1)
+  ficoCreditScore       Int?      @map("fico_credit_score") @db.SmallInt
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy             String?   @map("created_by") @db.VarChar(8)
+
+  accounts              Account[]
+  cardAccountXrefs      CardAccountXref[]
+
+  @@index([lastName, firstName])
+  @@map("customers")
+}
+
+// Accounts table
+// @cobolSource ACCTDAT VSAM file, CVACT01Y copybook
+model Account {
+  accountId             BigInt    @id @map("account_id")
+  customerId            Int       @map("customer_id")
+  accountStatus         String    @map("account_status") @db.Char(1)
+  currentBalance        Decimal   @map("current_balance") @db.Decimal(15, 2)
+  creditLimit           Decimal   @map("credit_limit") @db.Decimal(15, 2)
+  cashCreditLimit       Decimal   @map("cash_credit_limit") @db.Decimal(15, 2)
+  openDate              DateTime  @map("open_date") @db.Date
+  expirationDate        DateTime  @map("expiration_date") @db.Date
+  reissueDate           DateTime? @map("reissue_date") @db.Date
+  currentCycleCredit    Decimal   @default(0) @map("current_cycle_credit") @db.Decimal(15, 2)
+  currentCycleDebit     Decimal   @default(0) @map("current_cycle_debit") @db.Decimal(15, 2)
+  billingZipCode        String?   @map("billing_zip_code") @db.VarChar(10)
+  groupId               String    @map("group_id") @db.VarChar(10)
+  interestRate          Decimal   @map("interest_rate") @db.Decimal(5, 4)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy             String?   @map("created_by") @db.VarChar(8)
+
+  customer              Customer  @relation(fields: [customerId], references: [customerId])
+  creditCards           CreditCard[]
+  transactions          Transaction[]
+  categoryBalances      CategoryBalance[]
+  interestCalculations  InterestCalculation[]
+  cardAccountXrefs      CardAccountXref[]
+
+  @@index([customerId])
+  @@index([accountStatus])
+  @@index([groupId])
+  @@map("accounts")
+}
+
+// Credit cards table
+// @cobolSource CARDDAT VSAM file, CVACT02Y copybook
+model CreditCard {
+  cardNumberToken       String    @id @map("card_number_token") @db.Uuid
+  cardNumberMasked      String    @map("card_number_masked") @db.VarChar(19)
+  cardNumberFirst6      String    @map("card_number_first6") @db.Char(6)
+  cardNumberLast4       String    @map("card_number_last4") @db.Char(4)
+  accountId             BigInt    @map("account_id")
+  cvvHash               String?   @map("cvv_hash") @db.VarChar(64)
+  cardholderName        String    @map("cardholder_name") @db.VarChar(50)
+  expiryDate            DateTime  @map("expiry_date") @db.Date
+  cardStatus            String    @map("card_status") @db.Char(1)
+  cardType              String?   @map("card_type") @db.VarChar(10)
+  cardBrand             String?   @map("card_brand") @db.VarChar(20)
+  pinHash               String?   @map("pin_hash") @db.VarChar(64)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy             String?   @map("created_by") @db.VarChar(8)
+
+  account               Account   @relation(fields: [accountId], references: [accountId])
+  transactions          Transaction[]
+  cardAccountXrefs      CardAccountXref[]
+
+  @@index([accountId])
+  @@index([cardStatus])
+  @@index([expiryDate])
+  @@map("credit_cards")
+}
+
+// Transactions table (partitioned by month in PostgreSQL)
+// @cobolSource TRANSACT VSAM file, CVTRA05Y copybook
+model Transaction {
+  transactionId         String    @id @map("transaction_id") @db.VarChar(16)
+  cardNumberToken       String    @map("card_number_token") @db.Uuid
+  accountId             BigInt    @map("account_id")
+  transactionTypeCode   String    @map("transaction_type_code") @db.Char(2)
+  transactionCategoryCode Int     @map("transaction_category_code") @db.SmallInt
+  transactionSource     String    @map("transaction_source") @db.VarChar(10)
+  transactionDesc       String?   @map("transaction_desc") @db.VarChar(100)
+  transactionAmount     Decimal   @map("transaction_amount") @db.Decimal(15, 2)
+  merchantId            Int?      @map("merchant_id")
+  merchantName          String?   @map("merchant_name") @db.VarChar(50)
+  merchantCity          String?   @map("merchant_city") @db.VarChar(50)
+  merchantZip           String?   @map("merchant_zip") @db.VarChar(10)
+  originalTimestamp     DateTime  @map("original_timestamp") @db.Timestamptz(6)
+  processingTimestamp   DateTime  @map("processing_timestamp") @db.Timestamptz(6)
+  transactionDate       DateTime  @map("transaction_date") @db.Date
+  originalTransactionId String?   @map("original_transaction_id") @db.VarChar(16)
+  status                String    @db.VarChar(20)
+  authorizationCode     String?   @map("authorization_code") @db.VarChar(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  creditCard            CreditCard @relation(fields: [cardNumberToken], references: [cardNumberToken])
+  account               Account    @relation(fields: [accountId], references: [accountId])
+
+  @@index([cardNumberToken])
+  @@index([accountId, transactionDate(sort: Desc)])
+  @@index([transactionDate])
+  @@index([status])
+  @@map("transactions")
+}
+
+// Transaction category balances
+// @cobolSource TCATBAL VSAM file, CVTRA01Y copybook
+model CategoryBalance {
+  accountId             BigInt    @map("account_id")
+  transactionTypeCode   String    @map("transaction_type_code") @db.Char(2)
+  transactionCategoryCode Int     @map("transaction_category_code") @db.SmallInt
+  balanceAmount         Decimal   @map("balance_amount") @db.Decimal(15, 2)
+  monthYear             DateTime  @map("month_year") @db.Date
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account               Account   @relation(fields: [accountId], references: [accountId])
+
+  @@id([accountId, transactionTypeCode, transactionCategoryCode, monthYear])
+  @@index([monthYear])
+  @@map("transaction_category_balances")
+}
+
+// Card-Account-Customer cross-reference
+// @cobolSource CARDXREF VSAM file, CVACT03Y copybook
+model CardAccountXref {
+  cardNumberToken       String    @map("card_number_token") @db.Uuid
+  accountId             BigInt    @map("account_id")
+  customerId            Int       @map("customer_id")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy             String?   @map("created_by") @db.VarChar(8)
+
+  creditCard            CreditCard @relation(fields: [cardNumberToken], references: [cardNumberToken], onDelete: Cascade)
+  account               Account    @relation(fields: [accountId], references: [accountId])
+  customer              Customer   @relation(fields: [customerId], references: [customerId])
+
+  @@id([cardNumberToken])
+  @@index([accountId])
+  @@index([customerId])
+  @@map("card_account_xref")
+}
+
+// Interest calculations audit trail
+// Not in COBOL - new table for CBACT04C batch audit
+model InterestCalculation {
+  id                    BigInt    @id @default(autoincrement())
+  accountId             BigInt    @map("account_id")
+  calculationDate       DateTime  @map("calculation_date") @db.Date
+  previousBalance       Decimal   @map("previous_balance") @db.Decimal(15, 2)
+  interestRate          Decimal   @map("interest_rate") @db.Decimal(5, 4)
+  interestAmount        Decimal   @map("interest_amount") @db.Decimal(15, 2)
+  newBalance            Decimal   @map("new_balance") @db.Decimal(15, 2)
+  transactionId         String?   @map("transaction_id") @db.VarChar(16)
+  batchRunId            BigInt    @map("batch_run_id")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy             String?   @map("created_by") @db.VarChar(8)
+
+  account               Account   @relation(fields: [accountId], references: [accountId])
+  batchJobRun           BatchJobRun @relation(fields: [batchRunId], references: [id])
+
+  @@index([accountId])
+  @@index([calculationDate])
+  @@index([batchRunId])
+  @@map("interest_calculations")
+}
+
+// Batch job run tracking
+// Not in COBOL - new table for operational monitoring
+model BatchJobRun {
+  id                    BigInt    @id @default(autoincrement())
+  jobName               String    @map("job_name") @db.VarChar(50)
+  jobDescription        String?   @map("job_description") @db.VarChar(255)
+  startTime             DateTime  @map("start_time") @db.Timestamptz(6)
+  endTime               DateTime? @map("end_time") @db.Timestamptz(6)
+  durationSeconds       Int?      @map("duration_seconds")
+  status                String    @db.VarChar(20)
+  recordsProcessed      BigInt    @default(0) @map("records_processed")
+  recordsFailed         BigInt    @default(0) @map("records_failed")
+  errorCount            Int       @default(0) @map("error_count")
+  errorMessage          String?   @map("error_message") @db.Text
+  logS3Path             String?   @map("log_s3_path") @db.VarChar(255)
+  executionArn          String?   @map("execution_arn") @db.VarChar(255)
+  createdBy             String?   @map("created_by") @db.VarChar(8)
+
+  interestCalculations  InterestCalculation[]
+
+  @@index([jobName])
+  @@index([startTime])
+  @@index([status])
+  @@map("batch_job_runs")
+}
+
+// Audit log for compliance
+// Not in COBOL - new table for PCI-DSS compliance
+model AuditLog {
+  id                    BigInt    @id @default(autoincrement())
+  timestamp             DateTime  @default(now()) @db.Timestamptz(6)
+  userId                String    @map("user_id") @db.VarChar(8)
+  action                String    @db.VarChar(50)
+  resource              String    @db.VarChar(100)
+  resourceId            String?   @map("resource_id") @db.VarChar(50)
+  ipAddress             String?   @map("ip_address") @db.VarChar(45)
+  userAgent             String?   @map("user_agent") @db.VarChar(255)
+  result                String    @db.VarChar(20)
+  changes               Json?
+  errorMessage          String?   @map("error_message") @db.Text
+
+  @@index([userId])
+  @@index([timestamp])
+  @@index([action])
+  @@index([resource])
+  @@map("audit_logs")
+}

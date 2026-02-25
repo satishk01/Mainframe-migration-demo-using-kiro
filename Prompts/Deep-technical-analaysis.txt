@@ -1,0 +1,97 @@
+You are a principal solutions architect specializing in COBOL-to-cloud modernization. 
+Using the repository at C:\Demos\Mainframe-to-cloud\aws-mainframe-modernization-carddemo,
+perform a deep technical analysis of every component and produce a Detailed Technical Analysis Document.
+
+The document must include:
+
+1. CURRENT ARCHITECTURE ANALYSIS
+
+   a) CICS Online Programs (prefix CO*):
+      For each program (COSGN00C, COACTUPC, COACTVWC, COCRDLIC, COCRDUPC, COCRDSLC, 
+      COTRN00C, COTRN01C, COTRN02C, COBIL00C, COUSR00C through COUSR03C, COADM01C):
+      - Program purpose
+      - CICS transactions it handles (from CARDDEMO.CSD)
+      - BMS maps used (from /app/bms/)
+      - VSAM files accessed (READ/WRITE/REWRITE/DELETE)
+      - Inter-program calls (EXEC CICS LINK / XCTL)
+      - Business logic summary (key COBOL paragraphs)
+      - Cyclomatic complexity estimate
+      - Modernization risk: Low / Medium / High
+
+   b) Batch Programs (prefix CB*):
+      For each program (CBACT01C through CBACT04C, CBCUS01C, CBSTM03A/B, CBTRN01C-03C, CBVAL01C-03C):
+      - JCL that invokes it (from /app/jcl/)
+      - Input/output files
+      - Processing logic and algorithms
+      - Scheduling dependency (sequential job chain)
+      - Equivalent AWS batch pattern (AWS Batch / ECS scheduled task / Step Functions)
+
+   c) Copybooks (/app/cbl/ files starting with CO or CB with no C suffix, plus CVCRD01Y, etc.):
+      - List all copybooks
+      - Data structures they define
+      - Programs that include them (COPY statement mapping)
+      - Equivalent TypeScript interfaces/types
+
+2. DATA ARCHITECTURE ANALYSIS
+
+   For each VSAM dataset (CARDDAT, ACCTDAT, CUSTDAT, CARDXREF, USRSECDT, TRANSACT, TCATBAL, DALYTRAN):
+   - VSAM type (KSDS, ESDS, RRDS)
+   - Key structure (primary key, alternate indexes)
+   - Record layout (from copybooks: CVACT01Y, CVCRD01Y, CVCUS01Y, CVTRA05Y, etc.)
+   - Field-by-field analysis: COBOL PIC clause ? PostgreSQL data type mapping
+   - Estimated record count and size
+   - Access patterns (read-heavy, write-heavy, sequential scan for batch)
+   - Aurora PostgreSQL table design recommendation
+
+3. PROGRAM DEPENDENCY GRAPH
+   - Generate a complete call graph showing all EXEC CICS LINK and CALL relationships
+   - Identify shared copybooks as cross-cutting concerns
+   - Identify the critical path for online transaction processing
+   - Identify batch job dependency chains
+
+4. TARGET ARCHITECTURE DESIGN (TypeScript + ECS + Aurora PostgreSQL)
+
+   a) Microservice decomposition strategy:
+      - Auth Service (replaces COSGN00C)
+      - Account Service (replaces COACTUPC, COACTVWC)  
+      - Card Service (replaces COCRDLIC, COCRDUPC, COCRDSLC)
+      - Transaction Service (replaces COTRN00C-02C, COBIL00C)
+      - User Admin Service (replaces COUSR00C-03C)
+      - Batch Processing Service (replaces all CB* programs)
+
+   b) For each microservice:
+      - REST API endpoints (method, path, request/response schema)
+      - Database tables it owns
+      - Technology stack: Node.js + TypeScript + Express + Prisma ORM
+      - ECS task definition parameters (CPU, memory, port)
+
+   c) AWS infrastructure components:
+      - VPC design (public/private subnets)
+      - Application Load Balancer
+      - ECS Cluster (Fargate)
+      - Aurora PostgreSQL Serverless v2
+      - AWS Secrets Manager for credentials
+      - CloudWatch for logging/monitoring
+      - EventBridge + Step Functions for batch orchestration
+
+5. DATA MIGRATION STRATEGY
+   - VSAM to Aurora PostgreSQL migration approach (AWS DMS or custom ETL)
+   - EBCDIC to UTF-8 encoding conversion for character fields
+   - COMP-3 (packed decimal) conversion for numeric fields
+   - Data validation and reconciliation approach
+
+6. SECURITY ANALYSIS
+   - Current: user/password in USRSECDT VSAM file (plaintext or obfuscated)
+   - Target: JWT-based auth, bcrypt password hashing, role-based access control
+   - PCI-DSS: card number masking (store only last 4 digits or use tokenization)
+   - Secrets management via AWS Secrets Manager
+
+7. TECHNICAL RISK REGISTER
+   - Risk ID, Description, Probability, Impact, Mitigation for each identified risk
+
+8. EFFORT ESTIMATION
+   - Story points / effort estimate per microservice
+   - Recommended sprint breakdown (12-week migration plan)
+
+Format with a table of contents, architecture diagrams described in PlantUML/Mermaid notation, 
+and detailed appendices for copybook field mappings.

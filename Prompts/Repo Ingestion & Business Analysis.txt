@@ -1,0 +1,60 @@
+You are a senior business analyst specializing in mainframe modernization. 
+Analyze the entire repository at C:\Demos\Mainframe-to-cloud\aws-mainframe-modernization-carddemo,
+by reading all COBOL source files in /app/cbl/, BMS maps in /app/bms/, JCL in /app/jcl/, 
+and CICS definitions in /app/csd/.
+
+Produce a comprehensive Business Requirements Document (BRD) with the following sections:
+
+1. EXECUTIVE SUMMARY
+   - Application purpose and business domain (credit card management)
+   - Current state (COBOL/CICS/VSAM on mainframe)
+   - Modernization objective (TypeScript microservices on AWS ECS + Aurora PostgreSQL)
+   - Key stakeholders and user personas (back-office users, administrators)
+
+2. BUSINESS CONTEXT
+   - Industry domain: financial services / credit card lifecycle management
+   - Regulatory considerations (PCI-DSS, data retention, audit trails)
+   - Current pain points of mainframe: operational cost, talent scarcity, green-screen UX
+
+3. FUNCTIONAL REQUIREMENTS (trace every requirement to a specific COBOL program)
+   For each functional area below, list: FR-ID, Description, Business Rule, Source Program, Priority (MoSCoW):
+   
+   a) Authentication & Session Management (COSGN00C - CC00 transaction)
+   b) Account Management: View/Add/Update/Delete accounts (COACTUPC, COACTVWC, COADM01C)
+   c) Credit Card Management: List/Add/Update/Delete cards (COCRDLIC, COCRDUPC, COCRDSLC)
+   d) Transaction Management: View transactions, date-range search (COTRN00C, COTRN01C, COTRN02C)
+   e) Bill Payment Processing (COBIL00C)
+   f) Interest Calculation - Batch (CBACT04C)
+   g) Statement Generation - Batch (CBSTM03A, CBSTM03B)
+   h) Transaction Reporting - Batch (CBTRN01C, CBTRN02C, CBTRN03C)
+   i) User Administration: Add/List/Update/Delete users (COUSR00C, COUSR01C, COUSR02C, COUSR03C)
+
+4. NON-FUNCTIONAL REQUIREMENTS
+   - Performance: sub-200ms response for online transactions; batch jobs within nightly window
+   - Availability: 99.9% uptime SLA
+   - Security: Authentication, authorization by user type, PCI-DSS data masking for card numbers
+   - Scalability: ECS auto-scaling targets
+   - Auditability: All financial transactions must have immutable audit logs
+
+5. DATA REQUIREMENTS
+   - Enumerate all VSAM files (CARDDAT, CUSTDAT, ACCTDAT, CARDXREF, USRSECDT, TRANSACT, TCATBAL)
+   - Business meaning of each file/table
+   - Data relationships and referential integrity rules
+   - Data volume assumptions and retention policies
+
+6. INTEGRATION REQUIREMENTS
+   - Batch-to-online data dependencies
+   - External interfaces (none in current scope, future API gateway hooks)
+
+7. MIGRATION CONSTRAINTS & ASSUMPTIONS
+   - Zero data loss during migration
+   - Parallel run period requirements
+   - Rollback strategy
+
+8. ACCEPTANCE CRITERIA
+   - Functional parity checklist mapped to each FR
+   - User acceptance test scenarios for each business flow
+
+Format as a professional document with a table of contents, numbered sections, 
+and a traceability matrix at the end mapping each FR to its source COBOL program.
+Finally write this to a File Business requirement.md format . 

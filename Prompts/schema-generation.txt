@@ -1,0 +1,82 @@
+Using the Business Requirements Document and Technical Analysis Document generated for the 
+CardDemo application (aws-samples/aws-mainframe-modernization-carddemo), 
+the business requirement document is @Business_Requirements.md anfd technical requirement is @Technical_Analysis_Document.md
+and referencing these COBOL copybooks: CVACT01Y (accounts), CVCRD01Y (cards), CVCUS01Y (customers), 
+CVTRA05Y (transactions), CVACT03Y (cross-reference), plus the USRSECDT structure in COUSR00C:
+
+Generate complete Aurora PostgreSQL DDL scripts with the following requirements:
+
+1. SCHEMA DESIGN
+   Create a schema named 'carddemo' and generate CREATE TABLE statements for:
+   
+   a) users table (from USRSECDT VSAM):
+      - Map COBOL fields: USER-ID (PIC X(8)), USER-NAME (PIC X(20)), USER-PWD (PIC X(8)), 
+        USER-TYPE (PIC X(1) - 'A'=admin, 'U'=user)
+      - Add: id SERIAL PRIMARY KEY, created_at, updated_at, password_hash VARCHAR(255), is_active BOOLEAN
+
+   b) customers table (from CUSTDAT/CVCUS01Y):
+      - Map all PIC fields to appropriate PostgreSQL types
+      - COMP-3 decimals ? NUMERIC(precision, scale)
+      - PIC X ? VARCHAR or CHAR
+      - PIC 9 ? INTEGER or BIGINT
+      - Add audit columns: created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, created_by VARCHAR
+
+   c) accounts table (from ACCTDAT/CVACT01Y):
+      - Include: account_id, customer_id (FK), credit_limit, current_balance, 
+        available_credit, interest_rate, account_status
+      - All monetary COMP-3 fields ? NUMERIC(15,2)
+
+   d) credit_cards table (from CARDDAT/CVCRD01Y):
+      - card_number VARCHAR(19) — store masked (first 6 + XXXXXX + last 4 for display)
+      - card_number_token UUID for actual lookup
+      - account_id FK, expiry_date, cvv_hash (NOT plain text), card_status, card_type
+
+   e) card_account_xref table (from CARDXREF):
+      - Cross-reference between card numbers and accounts
+
+   f) transactions table (from TRANSACT/CVTRA05Y/DALYTRAN):
+      - transaction_id, card_number_token, account_id FK, transaction_type, 
+        transaction_amount NUMERIC(15,2), transaction_date TIMESTAMPTZ,
+        merchant_id, merchant_name, merchant_city, merchant_zip, 
+        original_transaction_id (for reversals), status, created_at
+
+   g) transaction_category_balance table (from TCATBAL):
+      - account_id, transaction_category_code, balance_amount NUMERIC(15,2), 
+        month_year DATE, updated_at
+
+   h) interest_calculations table (audit trail for CBACT04C batch):
+      - account_id, calculation_date, previous_balance, interest_rate, 
+        interest_amount, new_balance, batch_run_id
+
+   i) batch_job_runs table (operational):
+      - job_name, start_time, end_time, status, records_processed, error_count, log_s3_path
+
+2. INDEXES
+   - Primary keys on all tables
+   - Foreign key indexes
+   - Composite index on transactions(account_id, transaction_date DESC) for date-range queries
+   - Index on transactions(card_number_token) for card lookup
+   - Partial index on credit_cards WHERE card_status = 'ACTIVE'
+
+3. CONSTRAINTS
+   - CHECK constraints for status enumerations
+   - NOT NULL constraints matching COBOL REQUIRED fields
+   - UNIQUE constraints (card_number_token, user_id)
+
+4. ROW-LEVEL SECURITY
+   - Enable RLS on transactions, accounts, credit_cards tables
+   - Policy: back-office users can only SELECT their assigned accounts
+   - Policy: admin users can SELECT/INSERT/UPDATE/DELETE all rows
+
+5. MIGRATION SCRIPTS
+   - Write a migration script (using Flyway naming: V1__initial_schema.sql)
+   - Write V2__seed_reference_data.sql for any lookup/reference tables
+   - Write a data validation script that counts rows and checksums key totals 
+     to verify migration completeness
+
+6. AURORA POSTGRESQL SPECIFIC OPTIMIZATIONS
+   - Recommend Aurora Serverless v2 min/max ACU settings for this workload
+   - Connection pooling recommendation (RDS Proxy configuration)
+   - Parameter group settings for financial workloads
+
+Include inline comments explaining each design decision and how it maps back to the COBOL source.
